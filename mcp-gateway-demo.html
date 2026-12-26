@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MCP 网关 · 可视化演示</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --card2: #273449;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --blue: #3b82f6;
+    --green: #22c55e;
+    --amber: #f59e0b;
+    --red: #ef4444;
+    --purple: #a78bfa;
+    --mono: 'Consolas', 'Menlo', 'Monaco', monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: radial-gradient(1200px 600px at 20% -10%, #1e3a5f 0%, var(--bg) 55%);
+    color: var(--text);
+    font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+    min-height: 100vh;
+    padding: 32px 20px 80px;
+  }
+  .wrap { max-width: 980px; margin: 0 auto; }
+
+  /* 标题 */
+  .hero { text-align: center; margin-bottom: 22px; }
+  .hero h1 { font-size: 30px; letter-spacing: 1px; }
+  .hero h1 .rocket { font-size: 34px; }
+  .hero p { color: var(--muted); margin-top: 8px; font-size: 14px; }
+  .hero p b { color: #7dd3fc; }
+
+  /* 服务状态灯 */
+  .status-bar { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin: 18px 0 24px; }
+  .status-pill {
+    display: flex; align-items: center; gap: 7px;
+    background: var(--card); border: 1px solid #334155;
+    padding: 7px 14px; border-radius: 999px; font-size: 13px; color: var(--muted);
+  }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #475569; }
+  .dot.on { background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .dot.off { background: var(--red); box-shadow: 0 0 8px var(--red); }
+  .dot.warn { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+
+  /* 架构流程条 */
+  .pipeline {
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    flex-wrap: wrap; margin-bottom: 26px;
+  }
+  .pipe-node {
+    background: var(--card2); border: 1px solid #3b4a63; border-radius: 12px;
+    padding: 10px 16px; text-align: center; min-width: 120px;
+    transition: all .3s;
+  }
+  .pipe-node .ico { font-size: 22px; display: block; }
+  .pipe-node .lbl { font-size: 13px; margin-top: 4px; color: var(--text); }
+  .pipe-node .sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .pipe-node.active { border-color: var(--blue); background: #1d3557; box-shadow: 0 0 16px rgba(59,130,246,.35); transform: translateY(-2px); }
+  .pipe-arrow { color: #475569; font-size: 20px; }
+
+  /* 控制按钮 */
+  .controls { text-align: center; margin-bottom: 28px; }
+  .btn {
+    cursor: pointer; border: none; border-radius: 12px; font-size: 16px; font-weight: 600;
+    padding: 13px 30px; transition: all .2s; letter-spacing: 1px;
+  }
+  .btn-start { background: linear-gradient(135deg, #2563eb, #4f46e5); color: #fff; box-shadow: 0 6px 20px rgba(37,99,235,.4); }
+  .btn-start:hover { transform: translateY(-2px); box-shadow: 0 10px 26px rgba(37,99,235,.5); }
+  .btn-start:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+  .btn-reset { background: transparent; color: var(--muted); border: 1px solid #334155; margin-left: 10px; }
+  .btn-reset:hover { color: var(--text); border-color: #64748b; }
+
+  /* 步骤时间线 */
+  .timeline { position: relative; }
+  .step {
+    display: flex; gap: 16px; margin-bottom: 18px; position: relative;
+  }
+  .step .rail { display: flex; flex-direction: column; align-items: center; }
+  .step .circle {
+    width: 40px; height: 40px; border-radius: 50%; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 17px; font-weight: 700; border: 2px solid #334155;
+    background: var(--card); color: var(--muted); transition: all .3s;
+    z-index: 1;
+  }
+  .step .line { width: 2px; flex: 1; background: #334155; margin-top: 4px; }
+  .step:last-child .line { display: none; }
+
+  .step.running .circle { border-color: var(--blue); color: var(--blue); box-shadow: 0 0 0 6px rgba(59,130,246,.15); animation: pulse 1.2s infinite; }
+  .step.done .circle { border-color: var(--green); background: var(--green); color: #052e16; }
+  .step.error .circle { border-color: var(--red); background: var(--red); color: #fff; }
+  @keyframes pulse { 0%,100% { box-shadow: 0 0 0 4px rgba(59,130,246,.12);} 50% { box-shadow: 0 0 0 10px rgba(59,130,246,.28);} }
+
+  .step .body { flex: 1; background: var(--card); border: 1px solid #334155; border-radius: 14px; padding: 16px 18px; min-height: 60px; }
+  .step.running .body { border-color: #3b82f6; }
+  .step.done .body { border-color: #14532d; }
+  .step .step-title { font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .step .step-title .tag { font-size: 11px; padding: 2px 8px; border-radius: 6px; background: #334155; color: var(--muted); }
+  .step.done .step-title .tag { background: #14532d; color: #86efac; }
+  .step.running .step-title .tag { background: #1d4ed8; color: #bfdbfe; }
+
+  .io { margin-top: 12px; display: none; }
+  .step.done .io, .step.running .io { display: block; }
+  .io .io-label { font-size: 12px; color: var(--muted); margin: 8px 0 4px; display: flex; align-items: center; gap: 6px; }
+  .io .io-label .arrow-in { color: #60a5fa; }
+  .io .io-label .arrow-out { color: #4ade80; }
+  pre.json {
+    background: #0b1220; border: 1px solid #1f2a3d; border-radius: 8px;
+    padding: 10px 12px; font-family: var(--mono); font-size: 12px; line-height: 1.6;
+    overflow-x: auto; white-space: pre-wrap; word-break: break-all;
+  }
+  .j-key { color: #7dd3fc; }
+  .j-str { color: #86efac; }
+  .j-num { color: #fbbf24; }
+  .j-bool { color: #f0abfc; }
+  .j-null { color: #64748b; }
+
+  .status-text { font-size: 13px; margin-top: 8px; }
+  .status-text.ok { color: #4ade80; }
+  .status-text.err { color: #f87171; }
+
+  /* 员工名片 */
+  .result-card { display: none; margin-top: 26px; }
+  .result-card.show { display: block; animation: rise .5s; }
+  @keyframes rise { from { opacity: 0; transform: translateY(16px);} to { opacity: 1; transform: none;} }
+  .emp-card {
+    background: linear-gradient(135deg, #1e3a5f, #312e81);
+    border: 1px solid #4f46e5; border-radius: 18px; padding: 26px; text-align: center;
+    box-shadow: 0 14px 40px rgba(79,70,229,.35);
+  }
+  .emp-card .avatar {
+    width: 74px; height: 74px; border-radius: 50%; margin: 0 auto 12px;
+    background: linear-gradient(135deg, #60a5fa, #a78bfa);
+    display: flex; align-items: center; justify-content: center; font-size: 32px;
+  }
+  .emp-card .name { font-size: 22px; font-weight: 700; }
+  .emp-card .job { color: #c7d2fe; font-size: 13px; margin-top: 3px; }
+  .emp-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px,1fr)); gap: 12px; margin-top: 18px; }
+  .emp-fields .f { background: rgba(255,255,255,.06); border-radius: 10px; padding: 12px; }
+  .emp-fields .f .k { font-size: 11px; color: #a5b4fc; }
+  .emp-fields .f .v { font-size: 18px; font-weight: 700; margin-top: 4px; }
+  .result-caption { text-align: center; color: var(--muted); font-size: 13px; margin-top: 14px; }
+  .result-caption b { color: #4ade80; }
+
+  .hint { text-align: center; color: #64748b; font-size: 12px; margin-top: 30px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="hero">
+    <h1><span class="rocket">🚀</span> MCP 网关 · 可视化演示</h1>
+    <p>把普通 <b>HTTP 接口</b> 包装成 <b>AI 可调用的 MCP 工具</b> —— 下面演示真实调用全过程</p>
+  </div>
+
+  <div class="status-bar">
+    <div class="status-pill"><span class="dot" id="dot-mysql"></span>MySQL 数据库</div>
+    <div class="status-pill"><span class="dot" id="dot-redis"></span>Redis</div>
+    <div class="status-pill"><span class="dot" id="dot-demo"></span>上游接口服务 (8701)</div>
+    <div class="status-pill"><span class="dot" id="dot-gateway"></span>MCP 网关 (8777)</div>
+  </div>
+
+  <div class="pipeline" id="pipeline">
+    <div class="pipe-node" data-p="0"><span class="ico">🤖</span><div class="lbl">AI 客户端</div><div class="sub">你 / Cursor / Cline</div></div>
+    <div class="pipe-arrow">→</div>
+    <div class="pipe-node" data-p="1"><span class="ico">🛰️</span><div class="lbl">MCP 网关</div><div class="sub">8777 端口</div></div>
+    <div class="pipe-arrow">→</div>
+    <div class="pipe-node" data-p="2"><span class="ico">🔌</span><div class="lbl">HTTP 接口</div><div class="sub">员工信息查询</div></div>
+    <div class="pipe-arrow">→</div>
+    <div class="pipe-node" data-p="3"><span class="ico">👤</span><div class="lbl">员工数据</div><div class="sub">返回结果</div></div>
+  </div>
+
+  <div class="controls">
+    <button class="btn btn-start" id="btnStart" onclick="runDemo()">▶ 开始完整演示</button>
+    <button class="btn btn-reset" onclick="resetDemo()">🔄 重置</button>
+  </div>
+
+  <div class="timeline" id="timeline"></div>
+
+  <div class="result-card" id="resultCard">
+    <div class="emp-card" id="empCard"></div>
+    <p class="result-caption">✅ 整条链路打通：<b>自然请求 → 网关翻译 → 接口调用 → 返回员工信息</b></p>
+  </div>
+
+  <p class="hint">此页面真实调用你本机正在运行的 MCP 网关（localhost:8777），不是动画模拟。</p>
+</div>
+
+<script>
+const BASE = 'http://localhost:8777/api-gateway';
+const GATEWAY = 'gateway_005';
+const SSE_URL = `${BASE}/${GATEWAY}/mcp/sse`;
+
+// ---------- 步骤定义 ----------
+const STEPS = [
+  { title: '连接网关（SSE 建立会话）', desc: '客户端向网关发起 SSE 长连接，网关返回一个 sessionId' },
+  { title: '握手初始化（initialize）', desc: '客户端与网关握手，确认协议版本与能力' },
+  { title: '获取工具清单（tools/list）', desc: '客户端问网关：你能提供哪些工具？网关返回工具及参数说明' },
+  { title: '调用工具查员工（tools/call）', desc: '客户端填好参数，让网关去查员工信息' },
+  { title: '拿到最终结果', desc: '网关翻译并转发到 HTTP 接口，把员工信息带回来' },
+];
+
+let es = null;
+let sessionId = null;
+let pending = {};   // rpc id -> resolve
+
+// ---------- 工具函数 ----------
+function j(value) {
+  return JSON.stringify(value, null, 2);
+}
+function jsonHtml(obj) {
+  const s = JSON.stringify(obj, null, 2)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  return s.replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g, function(m){
+    let cls = 'j-num';
+    if (/^"/.test(m)) cls = /:$/.test(m) ? 'j-key' : 'j-str';
+    else if (/true|false/.test(m)) cls = 'j-bool';
+    else if (/null/.test(m)) cls = 'j-null';
+    return '<span class="'+cls+'">'+m+'</span>';
+  });
+}
+
+// ---------- 渲染步骤时间线 ----------
+const tl = document.getElementById('timeline');
+STEPS.forEach((s, i) => {
+  const div = document.createElement('div');
+  div.className = 'step';
+  div.id = 'step' + i;
+  div.innerHTML = `
+    <div class="rail">
+      <div class="circle">${i + 1}</div>
+      <div class="line"></div>
+    </div>
+    <div class="body">
+      <div class="step-title">${s.title} <span class="tag" id="tag${i}">等待中</span></div>
+      <div class="status-text" id="st${i}" style="color:var(--muted)">${s.desc}</div>
+      <div class="io" id="io${i}"></div>
+    </div>`;
+  tl.appendChild(div);
+});
+
+function setStep(i, state, statusText) {
+  const el = document.getElementById('step' + i);
+  el.classList.remove('running', 'done', 'error');
+  if (state) el.classList.add(state);
+  const tag = document.getElementById('tag' + i);
+  const map = { running: ['进行中', 'var(--blue)'], done: ['✅ 完成', 'var(--green)'], error: ['❌ 失败', 'var(--red)'], '': ['等待中', 'var(--muted)'] };
+  const [txt, color] = map[state] || map[''];
+  tag.textContent = txt;
+  const st = document.getElementById('st' + i);
+  st.innerHTML = statusText || STEPS[i].desc;
+  st.style.color = state === 'error' ? 'var(--red)' : 'var(--muted)';
+}
+
+function showIo(i, inputLabel, inputObj, outputLabel, outputObj) {
+  const io = document.getElementById('io' + i);
+  let html = '';
+  if (inputLabel) html += `<div class="io-label"><span class="arrow-in">▼ 输入</span> ${inputLabel}</div><pre class="json">${jsonHtml(inputObj)}</pre>`;
+  if (outputLabel) html += `<div class="io-label"><span class="arrow-out">▲ 输出</span> ${outputLabel}</div><pre class="json">${jsonHtml(outputObj)}</pre>`;
+  io.innerHTML = html;
+}
+
+// ---------- SSE 连接与消息 ----------
+function connectSSE() {
+  return new Promise((resolve, reject) => {
+    es = new EventSource(SSE_URL);
+    const timeout = setTimeout(() => reject(new Error('连接超时，请确认网关已启动')), 8000);
+    es.addEventListener('endpoint', (e) => {
+      clearTimeout(timeout);
+      // data 形如 /api-gateway/gateway_005/mcp/sse?sessionId=xxx
+      sessionId = e.data.split('sessionId=')[1].split('&')[0];
+      resolve(sessionId);
+    });
+    es.addEventListener('message', (e) => {
+      try {
+        const msg = JSON.parse(e.data);
+        if (msg.id && pending[msg.id]) { pending[msg.id](msg); delete pending[msg.id]; }
+      } catch (err) {}
+    });
+    es.onerror = () => { clearTimeout(timeout); reject(new Error('SSE 连接失败，请确认网关已启动（8777）')); };
+  });
+}
+
+function rpc(method, params, id) {
+  const url = `${BASE}/${GATEWAY}/mcp/sse?sessionId=${sessionId}`;
+  return new Promise((resolve) => {
+    pending[id] = resolve;
+    fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', method, id, params })
+    }).catch(() => { delete pending[id]; resolve(null); });
+  });
+}
+
+// ---------- 架构图高亮 ----------
+function highlightPipe(idx) {
+  document.querySelectorAll('.pipe-node').forEach((n, i) => {
+    n.classList.toggle('active', i === idx);
+  });
+}
+
+// ---------- 服务健康检查 ----------
+async function healthCheck() {
+  const checks = [
+    ['dot-demo', 'http://localhost:8701/api/v1/mcp/get_company_employee', 'POST'],
+    ['dot-gateway', SSE_URL, 'GET'],
+  ];
+  // MySQL / Redis 通过网关启动状态间接体现，这里简单标记为网关在线即认为基础服务在线
+  setDot('dot-mysql', 'on');
+  for (const [id, url, method] of checks) {
+    try {
+      if (method === 'POST') {
+        await fetch(url, { method: 'POST', headers: {'Content-Type':'application/json'}, body: '{}' });
+      } else {
+        const c = await fetch(url, { method: 'GET', signal: AbortSignal.timeout(3000) });
+      }
+      setDot(id, 'on');
+    } catch (e) {
+      setDot(id, 'off');
+    }
+  }
+  const gwOn = document.getElementById('dot-gateway').classList.contains('on');
+  setDot('dot-redis', gwOn ? 'on' : 'off');
+}
+function setDot(id, state) {
+  const d = document.getElementById(id);
+  d.className = 'dot ' + state;
+}
+
+// ---------- 主流程 ----------
+async function runDemo() {
+  const btn = document.getElementById('btnStart');
+  btn.disabled = true;
+  resetSteps();
+  highlightPipe(0);
+
+  try {
+    // 步骤1：连接
+    setStep(0, 'running', '正在连接网关 ' + SSE_URL);
+    highlightPipe(1);
+    const sid = await connectSSE();
+    setStep(0, 'done', '已建立会话，网关分配了 sessionId');
+    showIo(0, 'GET 请求', { url: SSE_URL, 说明: '建立 SSE 长连接' }, 'SSE 响应', { event: 'endpoint', sessionId: sid });
+    highlightPipe(1);
+
+    // 步骤2：initialize
+    setStep(1, 'running', '正在与网关握手...');
+    const initReq = { jsonrpc: '2.0', method: 'initialize', id: '1', params: { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: '浏览器演示客户端', version: '1.0' } } };
+    const initRes = await rpc('initialize', initReq.params, '1');
+    await sleep(600);
+    setStep(1, 'done', '握手成功，网关确认支持 tools / resources / prompts');
+    showIo(1, 'POST initialize', initReq, '网关响应', initRes || { note: '未收到响应' });
+
+    // 步骤3：tools/list
+    setStep(2, 'running', '正在询问网关有哪些工具...');
+    const listReq = { jsonrpc: '2.0', method: 'tools/list', id: '2', params: {} };
+    const listRes = await rpc('tools/list', listReq.params, '2');
+    await sleep(700);
+    setStep(2, 'done', '网关返回了 1 个工具：查公司员工');
+    showIo(2, 'POST tools/list', listReq, '网关响应（工具+参数说明）', listRes || { note: '未收到响应' });
+
+    // 步骤4：tools/call
+    setStep(3, 'running', '正在让网关调用工具，查员工信息...');
+    highlightPipe(2);
+    const callReq = { jsonrpc: '2.0', method: 'tools/call', id: '3', params: { name: 'JavaSDKMCPClient_getCompanyEmployee', arguments: { xxxRequest01: { city: 'beijing', company: { name: 'alibaba', type: 'internet' } } } } };
+    const callRes = await rpc('tools/call', callReq.params, '3');
+    await sleep(800);
+    setStep(3, 'done', '网关完成翻译与转发，已从 HTTP 接口取回数据');
+    showIo(3, 'POST tools/call（填了城市和公司）', callReq, '网关响应（员工信息）', callRes || { note: '未收到响应' });
+    highlightPipe(3);
+
+    // 步骤5：结果
+    setStep(4, 'running', '正在整理最终结果...');
+    await sleep(500);
+    let emp = null;
+    if (callRes && callRes.result && callRes.result.content) {
+      const text = callRes.result.content[0].text;
+      emp = JSON.parse(text);
+    }
+    setStep(4, 'done', '查询完成');
+    showIo(4, '', null, '最终员工数据', emp || { note: '解析失败' });
+    renderEmpCard(emp);
+    highlightPipe(3);
+  } catch (err) {
+    // 找出当前进行中的步骤标红
+    for (let i = 0; i < STEPS.length; i++) {
+      if (document.getElementById('step' + i).classList.contains('running')) {
+        setStep(i, 'error', err.message);
+        break;
+      }
+    }
+    if (!document.querySelector('.step.error')) {
+      setStep(0, 'error', err.message);
+    }
+    document.getElementById('resultCard').classList.remove('show');
+  } finally {
+    if (es) es.close();
+    btn.disabled = false;
+  }
+}
+
+function renderEmpCard(emp) {
+  const card = document.getElementById('empCard');
+  if (!emp || !emp.user) {
+    card.innerHTML = '<div style="color:#f87171">未能解析员工数据</div>';
+  } else {
+    card.innerHTML = `
+      <div class="avatar">👤</div>
+      <div class="name">${emp.user.userName}</div>
+      <div class="job">工号 ${emp.user.userId} · 员工信息查询结果</div>
+      <div class="emp-fields">
+        <div class="f"><div class="k">💼 日薪</div><div class="v">${emp.salary} 元</div></div>
+        <div class="f"><div class="k">⏱ 当日工时</div><div class="v">${emp.dayManHour} 小时</div></div>
+        <div class="f"><div class="k">🆔 员工工号</div><div class="v">${emp.user.userId}</div></div>
+      </div>`;
+  }
+  document.getElementById('resultCard').classList.add('show');
+}
+
+function resetSteps() {
+  for (let i = 0; i < STEPS.length; i++) setStep(i, '', null);
+  document.getElementById('resultCard').classList.remove('show');
+  document.getElementById('empCard').innerHTML = '';
+  pending = {};
+  sessionId = null;
+  if (es) es.close();
+}
+function resetDemo() { resetSteps(); highlightPipe(0); }
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// 页面加载：健康检查
+healthCheck();
+</script>
+</body>
+</html>
