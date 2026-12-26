@@ -424,10 +424,13 @@ export default function Home() {
         const res = await agentApi.queryAiAgentConfigList();
         setAgents(res.data || []);
         if (res.data && res.data.length > 0) {
-          // Try to restore last agent or default to first
+          // Prefer drawio agent if available, otherwise first
+          const drawAgent = res.data.find(a => a.agentName?.includes('绘图') || a.agentDesc?.includes('Draw.io'));
           const lastAgentId = localStorage.getItem('ai_agent_last_agent');
           if (lastAgentId && res.data.find(a => a.agentId === lastAgentId)) {
             setSelectedAgentId(lastAgentId);
+          } else if (drawAgent) {
+            setSelectedAgentId(drawAgent.agentId);
           } else {
             setSelectedAgentId(res.data[0].agentId);
           }
