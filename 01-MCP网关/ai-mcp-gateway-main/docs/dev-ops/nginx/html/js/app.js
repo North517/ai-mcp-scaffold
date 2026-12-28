@@ -1,5 +1,43 @@
 // js/app.js
 $(document).ready(function() {
+    // 仅翻译界面展示值；工具名、协议标识和接口参数仍按原值提交。
+    function displayToolType(value) {
+        return ({ function: '函数工具' })[value] || value || '-';
+    }
+
+    function displayProtocolType(value) {
+        return ({ http: '网页接口', dubbo: 'Dubbo 服务', rabbitmq: 'RabbitMQ 消息' })[String(value || '').toLowerCase()] || value || '-';
+    }
+
+    function displayHttpMethod(value) {
+        return ({ get: '获取（GET）', post: '提交（POST）', put: '更新（PUT）', delete: '删除（DELETE）' })[String(value || '').toLowerCase()] || value || '-';
+    }
+
+    function displayMappingType(value) {
+        return ({ query: '查询参数', path: '路径参数', body: '请求体', header: '请求头', requestbody: '请求体', parameter: '请求参数' })[String(value || '').toLowerCase()] || value || '-';
+    }
+
+    function displayValueType(value) {
+        return ({ string: '字符串', integer: '整数', number: '数字', boolean: '布尔值', object: '对象', array: '数组' })[String(value || '').toLowerCase()] || value || '-';
+    }
+
+    function displayServerMessage(message) {
+        if (!message) return '未知错误';
+        const translations = {
+            'fail to auth apikey': '接口密钥校验失败',
+            'Internal Server Error': '服务器内部错误',
+            'Bad Request': '请求参数有误',
+            'Not Found': '请求的资源不存在',
+            'Unauthorized': '未通过身份认证',
+            'Forbidden': '没有操作权限'
+        };
+        return translations[message] || (/^[\x00-\x7F]+$/.test(message) ? '服务处理失败，请检查请求参数或后台日志' : message);
+    }
+
+    function displayRequestError(xhr) {
+        if (!xhr || !xhr.status) return '网络连接失败，请检查服务是否启动';
+        return `请求失败（状态码 ${xhr.status}）：${displayServerMessage(xhr.responseJSON && xhr.responseJSON.info || xhr.statusText)}`;
+    }
     // 检查登录状态
     if(localStorage.getItem('mcp_admin_logged_in') !== 'true') {
         window.location.href = 'index.html';
@@ -32,7 +70,7 @@ $(document).ready(function() {
         
         $('#main-content-wrapper').load(viewPath, function(response, status, xhr) {
             if (status == "error") {
-                $('#main-content-wrapper').html(`<div class="alert alert-danger m-4">页面加载失败：${xhr.status} ${xhr.statusText}</div>`);
+                $('#main-content-wrapper').html(`<div class="alert alert-danger m-4">页面加载失败：${displayRequestError(xhr)}</div>`);
                 return;
             }
             
@@ -162,7 +200,7 @@ $(document).ready(function() {
                         saveHistoryItem(gatewayId, message, true);
                         showToast('调用成功！');
                     } else {
-                        const errorMsg = response && response.info ? response.info : '未知错误';
+                        const errorMsg = displayServerMessage(response && response.info);
                         appendChatMessage('error', `调用失败：${errorMsg}`);
                         saveHistoryItem(gatewayId, message, false);
                         showToast(`调用失败：${errorMsg}`, false);
@@ -171,9 +209,9 @@ $(document).ready(function() {
                 error: function(xhr, status, error) {
                     const cost = Date.now() - startTime;
                     $('#response-time').text(cost);
-                    appendChatMessage('error', `网络请求失败：${error}`);
+                    appendChatMessage('error', displayRequestError(xhr));
                     saveHistoryItem(gatewayId, message, false);
-                    showToast('网络请求失败：' + error, false);
+                    showToast(displayRequestError(xhr), false);
                 },
                 complete: function() {
                     $btn.html(originalHtml).prop('disabled', false);
@@ -233,7 +271,7 @@ $(document).ready(function() {
         });
     }
 
-    // 根据网关ID加载 Auth Key 列表
+    // 根据网关编号加载 Auth Key 列表
     function loadAuthOptionsForTest(gatewayId) {
         const $select = $('#test-apiKey');
         $select.html('<option value="">加载认证 Key 中...</option>');
@@ -292,7 +330,7 @@ $(document).ready(function() {
             title = '异常';
         }
 
-        const timeStr = new Date().toLocaleTimeString();
+        const timeStr = new Date().toLocaleTimeString('zh-CN');
 
         const html = `
             <div class="mb-3 ${alignClass}">
@@ -356,7 +394,7 @@ $(document).ready(function() {
 
         let html = '';
         list.forEach(function(item) {
-            const timeStr = new Date(item.time).toLocaleString();
+            const timeStr = new Date(item.time).toLocaleString('zh-CN');
             const statusBadge = item.success
                 ? '<span class="badge bg-success">成功</span>'
                 : '<span class="badge bg-danger">失败</span>';
@@ -417,7 +455,7 @@ $(document).ready(function() {
             try {
                 requestData = dataProcessor ? dataProcessor(rawData) : rawData;
             } catch(error) {
-                showToast('数据格式错误: ' + error.message, false);
+                showToast('数据格式错误： ' + error.message, false);
                 $btn.html(originalHtml).prop('disabled', false);
                 return;
             }
@@ -433,11 +471,11 @@ $(document).ready(function() {
                         showToast('配置保存成功！');
                         if (onSuccess) onSuccess();
                     } else {
-                        showToast('保存失败：' + (response.info || '未知错误'), false);
+                        showToast('保存失败：' + (displayServerMessage(response.info)), false);
                     }
                 },
                 error: function(xhr, status, error) {
-                    showToast('请求失败：' + error, false);
+                    showToast(displayRequestError(xhr), false);
                 },
                 complete: function() {
                     $btn.html(originalHtml).prop('disabled', false);
@@ -486,7 +524,7 @@ $(document).ready(function() {
             try {
                 mappings = JSON.parse(data.mappingsJson);
             } catch(e) {
-                throw new Error("Mappings JSON 格式不正确");
+                throw new Error("参数映射的 JSON 格式不正确");
             }
         }
         
@@ -604,10 +642,10 @@ $(document).ready(function() {
                                 </td>
                                 <td><span class="badge bg-secondary">${item.toolId || '-'}</span></td>
                                 <td class="fw-bold">${item.toolName || '-'}</td>
-                                <td>${item.toolType || '-'}</td>
+                                <td>${displayToolType(item.toolType)}</td>
                                 <td><span class="text-truncate d-inline-block text-muted" style="max-width: 150px;" title="${item.toolDescription || ''}">${item.toolDescription || '-'}</span></td>
                                 <td>${item.toolVersion || '-'}</td>
-                                <td><span class="badge bg-info text-dark">${item.protocolType || '-'}</span></td>
+                                <td><span class="badge bg-info text-dark">${displayProtocolType(item.protocolType)}</span></td>
                             </tr>
                         `;
 
@@ -618,11 +656,11 @@ $(document).ready(function() {
                             if (protocol.mappings && protocol.mappings.length > 0) {
                                 let rows = protocol.mappings.map(m => `
                                     <tr>
-                                        <td><code>${m.mappingType || '-'}</code></td>
+                                        <td><code>${displayMappingType(m.mappingType)}</code></td>
                                         <td>${m.parentPath || '-'}</td>
                                         <td class="fw-bold">${m.fieldName || '-'}</td>
                                         <td><code>${m.mcpPath || '-'}</code></td>
-                                        <td><span class="badge bg-light text-dark border">${m.mcpType || '-'}</span></td>
+                                        <td><span class="badge bg-light text-dark border">${displayValueType(m.mcpType)}</span></td>
                                         <td>${m.isRequired === 1 ? '<span class="text-danger">是</span>' : '<span class="text-muted">否</span>'}</td>
                                         <td><span class="text-truncate d-inline-block" style="max-width: 150px;" title="${m.mcpDesc || ''}">${m.mcpDesc || '-'}</span></td>
                                     </tr>
@@ -630,7 +668,7 @@ $(document).ready(function() {
                                 
                                 mappingsHtml = `
                                     <div class="mt-3">
-                                        <h6 class="mb-2 text-muted" style="font-size: 0.85rem;"><i class="bi bi-list-columns-reverse me-1"></i>参数映射 (Mappings)</h6>
+                                        <h6 class="mb-2 text-muted" style="font-size: 0.85rem;"><i class="bi bi-list-columns-reverse me-1"></i>参数映射</h6>
                                         <div class="table-responsive bg-white rounded border">
                                             <table class="table table-sm table-hover mb-0" style="font-size: 0.85rem;">
                                                 <thead class="table-light">
@@ -658,14 +696,14 @@ $(document).ready(function() {
                                     <div class="row g-3">
                                         <div class="col-md-8">
                                             <div class="d-flex align-items-center gap-2 mb-2">
-                                                <span class="badge bg-primary fs-6">${protocol.httpMethod || '-'}</span>
+                                                <span class="badge bg-primary fs-6">${displayHttpMethod(protocol.httpMethod)}</span>
                                                 <code class="fs-6 text-dark bg-white px-2 py-1 rounded border">${protocol.httpUrl || '-'}</code>
                                             </div>
                                         </div>
                                         <div class="col-md-4">
                                             <div class="d-flex flex-column gap-1 text-muted" style="font-size: 0.85rem;">
-                                                <div><strong>超时时间:</strong> ${protocol.timeout || '-'} ms</div>
-                                                <div><strong>Headers:</strong> <code>${protocol.httpHeaders || '{}'}</code></div>
+                                                <div><strong>超时时间:</strong> ${protocol.timeout || '-'} 毫秒</div>
+                                                <div><strong>请求头:</strong> <code>${protocol.httpHeaders || '{}'}</code></div>
                                             </div>
                                         </div>
                                     </div>
@@ -675,7 +713,7 @@ $(document).ready(function() {
                         } else {
                             protocolDetailsHtml = `
                                 <div class="alert alert-warning py-2 mb-2" role="alert" style="font-size: 0.9rem;">
-                                    <i class="bi bi-exclamation-triangle me-2"></i>该工具尚未关联有效的协议配置，或关联的协议 ID (${item.protocolId || '无'}) 不存在。
+                                    <i class="bi bi-exclamation-triangle me-2"></i>该工具尚未关联有效的协议配置，或关联的协议编号 (${item.protocolId || '无'}) 不存在。
                                 </div>
                             `;
                         }
@@ -703,7 +741,7 @@ $(document).ready(function() {
 
                 }
             } else {
-                tbody.html(`<tr><td colspan="7" class="text-center text-danger py-4">加载失败: ${toolsResult.info || '未知错误'}</td></tr>`);
+                tbody.html(`<tr><td colspan="7" class="text-center text-danger py-4">加载失败： ${displayServerMessage(toolsResult.info)}</td></tr>`);
             }
         }).fail(function() {
             tbody.html('<tr><td colspan="7" class="text-center text-danger py-4">网络请求失败，请检查服务是否启动</td></tr>');
@@ -717,7 +755,7 @@ $(document).ready(function() {
         
         if (navigator.clipboard && window.isSecureContext) {
             navigator.clipboard.writeText(sseUrl).then(() => {
-                showToast('网关 SSE 地址已复制到剪贴板！');
+                showToast('网关长连接推送地址已复制到剪贴板！');
             }).catch(err => {
                 console.error('无法复制文本: ', err);
                 showToast('复制失败，请手动复制', false);
@@ -742,7 +780,7 @@ $(document).ready(function() {
             try {
                 const successful = document.execCommand('copy');
                 if(successful) {
-                    showToast('网关 SSE 地址已复制到剪贴板！');
+                    showToast('网关长连接推送地址已复制到剪贴板！');
                 } else {
                     showToast('复制失败，请手动复制', false);
                 }
@@ -754,14 +792,14 @@ $(document).ready(function() {
         }
     });
 
-    // 复制 Streamable HTTP 地址
+    // 复制流式传输地址
     $(document).on('click', '.btn-copy-gateway-url-http', function() {
         const gatewayId = $(this).data('gateway-id');
         const httpUrl = `${API_BASE_URL}/${gatewayId}/mcp`;
 
         if (navigator.clipboard && window.isSecureContext) {
             navigator.clipboard.writeText(httpUrl).then(() => {
-                showToast('网关 Streamable HTTP 地址已复制到剪贴板！');
+                showToast('网关流式网页传输地址已复制到剪贴板！');
             }).catch(err => {
                 console.error('无法复制文本: ', err);
                 showToast('复制失败，请手动复制', false);
@@ -786,7 +824,7 @@ $(document).ready(function() {
             try {
                 const successful = document.execCommand('copy');
                 if(successful) {
-                    showToast('网关 Streamable HTTP 地址已复制到剪贴板！');
+                    showToast('网关流式网页传输地址已复制到剪贴板！');
                 } else {
                     showToast('复制失败，请手动复制', false);
                 }
@@ -876,16 +914,16 @@ $(document).ready(function() {
                     } else {
                         let html = '';
                         list.forEach(function(item) {
-                            const authLabel = item.auth === 1 ? '<span class="badge bg-success bg-opacity-10 text-success border border-success">启用</span>' : '<span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary">禁用</span>';
-                            const statusLabel = item.status === 1 ? '<span class="badge bg-primary bg-opacity-10 text-primary border border-primary">强校验</span>' : '<span class="badge bg-warning bg-opacity-10 text-warning border border-warning">不校验</span>';
+                            const authLabel = item.auth === 1 ? '<span class="badge bg-primary bg-opacity-10 text-primary border border-primary">强校验</span>' : '<span class="badge bg-warning bg-opacity-10 text-warning border border-warning">不校验</span>';
+                            const statusLabel = item.status === 1 ? '<span class="badge bg-success bg-opacity-10 text-success border border-success">启用</span>' : '<span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary">禁用</span>';
                             
                             html += `
                                 <tr>
                                     <td>
                                         <div class="d-flex align-items-center gap-2">
                                             <code>${item.gatewayId || '-'}</code>
-                                            <button type="button" class="btn btn-sm btn-outline-secondary btn-copy-gateway-url border-0" data-gateway-id="${item.gatewayId}" title="复制 SSE 地址" style="min-width:36px">SSE</button>
-                                            <button type="button" class="btn btn-sm btn-outline-secondary btn-copy-gateway-url-http border-0" data-gateway-id="${item.gatewayId}" title="复制 Streamable HTTP 地址" style="min-width:36px">HTTP</button>
+                                            <button type="button" class="btn btn-sm btn-outline-secondary btn-copy-gateway-url border-0" data-gateway-id="${item.gatewayId}" title="复制长连接地址" style="min-width:36px">长连接</button>
+                                            <button type="button" class="btn btn-sm btn-outline-secondary btn-copy-gateway-url-http border-0" data-gateway-id="${item.gatewayId}" title="复制流式传输地址" style="min-width:36px">流式传输</button>
                                         </div>
                                     </td>
                                     <td class="fw-bold">${item.gatewayName || '-'}</td>
@@ -915,7 +953,7 @@ $(document).ready(function() {
                     // 渲染分页控件
                     renderPagination(total, gatewayCurrentPage, gatewayPageSize);
                 } else {
-                    tbody.html(`<tr><td colspan="7" class="text-center text-danger py-4"><i class="bi bi-exclamation-triangle me-2"></i>加载失败: ${response.info || '未知错误'}</td></tr>`);
+                    tbody.html(`<tr><td colspan="7" class="text-center text-danger py-4"><i class="bi bi-exclamation-triangle me-2"></i>加载失败： ${displayServerMessage(response.info)}</td></tr>`);
                 }
             },
             error: function() {
@@ -1006,12 +1044,12 @@ $(document).ready(function() {
     $(document).on('click', '#addGatewayToolBtn', function() {
         $('#form-gateway-tool')[0].reset();
         
-        // 自动生成8位数字工具ID
+        // 自动生成8位数字工具编号
         const generatedToolId = Math.floor(10000000 + Math.random() * 90000000);
         $('#tool-toolId').val(generatedToolId);
         
-        $('#tool-gatewayId-help').text('网关ID: -');
-        $('#tool-protocolId-help').text('协议ID: -');
+        $('#tool-gatewayId-help').text('网关编号: -');
+        $('#tool-protocolId-help').text('协议编号: -');
         $('#gatewayToolModalLabel').html('<i class="bi bi-tools me-2"></i>新增网关工具配置');
         
         loadGatewayOptions();
@@ -1068,9 +1106,9 @@ $(document).ready(function() {
                     
                     // 如果有选中值，触发 change 事件以更新小字提示
                     if (selectedGatewayId) {
-                        $helpText.text(`网关ID: ${selectedGatewayId}`);
+                        $helpText.text(`网关编号: ${selectedGatewayId}`);
                     } else {
-                        $helpText.text('网关ID: -');
+                        $helpText.text('网关编号: -');
                     }
                 } else {
                     $select.html('<option value="">加载失败，请重试</option>');
@@ -1086,9 +1124,9 @@ $(document).ready(function() {
     $(document).on('change', '#tool-gatewayId', function() {
         const selectedId = $(this).val();
         if (selectedId) {
-            $('#tool-gatewayId-help').text(`网关ID: ${selectedId}`);
+            $('#tool-gatewayId-help').text(`网关编号: ${selectedId}`);
         } else {
-            $('#tool-gatewayId-help').text('网关ID: -');
+            $('#tool-gatewayId-help').text('网关编号: -');
         }
     });
 
@@ -1112,9 +1150,9 @@ $(document).ready(function() {
                     $select.html(optionsHtml);
                     
                     if (selectedProtocolId) {
-                        $helpText.text(`协议ID: ${selectedProtocolId}`);
+                        $helpText.text(`协议编号: ${selectedProtocolId}`);
                     } else {
-                        $helpText.text('协议ID: -');
+                        $helpText.text('协议编号: -');
                     }
                 } else {
                     $select.html('<option value="">加载失败，请重试</option>');
@@ -1130,9 +1168,9 @@ $(document).ready(function() {
     $(document).on('change', '#tool-protocolId', function() {
         const selectedId = $(this).val();
         if (selectedId) {
-            $('#tool-protocolId-help').text(`协议ID: ${selectedId}`);
+            $('#tool-protocolId-help').text(`协议编号: ${selectedId}`);
         } else {
-            $('#tool-protocolId-help').text('协议ID: -');
+            $('#tool-protocolId-help').text('协议编号: -');
         }
     });
 
@@ -1141,7 +1179,7 @@ $(document).ready(function() {
         const gatewayId = $(this).data('gateway-id');
         const toolId = $(this).data('tool-id');
         
-        if(confirm(`确定要删除工具 ID: ${toolId} 吗？`)) {
+        if(confirm(`确定要删除工具编号: ${toolId} 吗？`)) {
             const $btn = $(this);
             const originalHtml = $btn.html();
             $btn.html('<i class="bi bi-hourglass-split"></i>').prop('disabled', true);
@@ -1154,12 +1192,12 @@ $(document).ready(function() {
                         showToast('删除成功！');
                         loadGatewayToolList();
                     } else {
-                        showToast('删除失败：' + (response.info || '未知错误'), false);
+                        showToast('删除失败：' + (displayServerMessage(response.info)), false);
                         $btn.html(originalHtml).prop('disabled', false);
                     }
                 },
                 error: function(xhr, status, error) {
-                    showToast('请求失败：' + error, false);
+                    showToast(displayRequestError(xhr), false);
                     $btn.html(originalHtml).prop('disabled', false);
                 }
             });
@@ -1203,10 +1241,10 @@ $(document).ready(function() {
                                     <td><code>${item.gatewayId || '-'}</code></td>
                                     <td><span class="badge bg-secondary">${item.toolId || '-'}</span></td>
                                     <td class="fw-bold text-truncate" style="max-width: 150px;" title="${item.toolName || ''}">${item.toolName || '-'}</td>
-                                    <td>${item.toolType || '-'}</td>
+                                    <td>${displayToolType(item.toolType)}</td>
                                     <td><span class="text-truncate d-inline-block text-muted" style="max-width: 150px;" title="${item.toolDescription || ''}">${item.toolDescription || '-'}</span></td>
                                     <td>${item.toolVersion || '-'}</td>
-                                    <td><span class="badge bg-info text-dark">${item.protocolType || '-'}</span></td>
+                                    <td><span class="badge bg-info text-dark">${displayProtocolType(item.protocolType)}</span></td>
                                     <td>
                                         <div class="btn-group btn-group-sm">
                                             <button type="button" class="btn btn-outline-primary btn-edit-tool" data-item="${itemData}">
@@ -1225,7 +1263,7 @@ $(document).ready(function() {
                     
                     renderPaginationTool(total, toolCurrentPage, toolPageSize, 'tool-pagination-info', 'tool-pagination-container');
                 } else {
-                    tbody.html(`<tr><td colspan="8" class="text-center text-danger py-4"><i class="bi bi-exclamation-triangle me-2"></i>加载失败: ${response.info || '未知错误'}</td></tr>`);
+                    tbody.html(`<tr><td colspan="8" class="text-center text-danger py-4"><i class="bi bi-exclamation-triangle me-2"></i>加载失败： ${displayServerMessage(response.info)}</td></tr>`);
                 }
             },
             error: function() {
@@ -1295,7 +1333,7 @@ $(document).ready(function() {
                 uploadedOpenApiJson = jsonStr;
 
                 if (!jsonObj.paths || Object.keys(jsonObj.paths).length === 0) {
-                    showToast('文件中未找到有效的接口路径 (paths)', false);
+                    showToast('文件中未找到有效的接口路径', false);
                     return;
                 }
 
@@ -1308,7 +1346,7 @@ $(document).ready(function() {
                             <input class="form-check-input flex-shrink-0 endpoint-checkbox" type="checkbox" value="${path}" checked>
                             <span>
                                 <strong>${path}</strong>
-                                <small class="d-block text-muted">Methods: ${methods}</small>
+                                <small class="d-block text-muted">请求方法：${methods}</small>
                             </span>
                         </label>
                     `;
@@ -1361,11 +1399,11 @@ $(document).ready(function() {
                     $('#importProtocolModal').modal('hide');
                     setTimeout(loadGatewayProtocolList, 300);
                 } else {
-                    showToast('导入失败：' + (response.info || '未知错误'), false);
+                    showToast('导入失败：' + (displayServerMessage(response.info)), false);
                 }
             },
             error: function(xhr, status, error) {
-                showToast('请求失败：' + error, false);
+                showToast(displayRequestError(xhr), false);
             },
             complete: function() {
                 $btn.html(originalHtml).prop('disabled', false);
@@ -1435,7 +1473,7 @@ $(document).ready(function() {
 
         const targetEndpoint = updateProtocolTargetEndpoint();
         if (!targetEndpoint || targetEndpoint === '-') {
-            showToast('请先填写有效的请求地址 (URL)', false);
+            showToast('请先填写有效的请求地址', false);
             return;
         }
 
@@ -1486,7 +1524,7 @@ $(document).ready(function() {
                         }
                     },
                     error: function(xhr, status, error) {
-                        showToast('请求解析接口失败：' + error, false);
+                        showToast('接口解析失败：' + displayRequestError(xhr), false);
                     },
                     complete: function() {
                         $btn.html(originalHtml).prop('disabled', false);
@@ -1510,7 +1548,7 @@ $(document).ready(function() {
     $(document).on('click', '.btn-delete-protocol', function() {
         const protocolId = $(this).data('protocol-id');
         
-        if(confirm(`确定要删除协议 ID: ${protocolId} 吗？`)) {
+        if(confirm(`确定要删除协议编号: ${protocolId} 吗？`)) {
             const $btn = $(this);
             const originalHtml = $btn.html();
             $btn.html('<i class="bi bi-hourglass-split"></i>').prop('disabled', true);
@@ -1523,12 +1561,12 @@ $(document).ready(function() {
                         showToast('删除成功！');
                         loadGatewayProtocolList();
                     } else {
-                        showToast('删除失败：' + (response.info || '未知错误'), false);
+                        showToast('删除失败：' + (displayServerMessage(response.info)), false);
                         $btn.html(originalHtml).prop('disabled', false);
                     }
                 },
                 error: function(xhr, status, error) {
-                    showToast('请求失败：' + error, false);
+                    showToast(displayRequestError(xhr), false);
                     $btn.html(originalHtml).prop('disabled', false);
                 }
             });
@@ -1571,8 +1609,8 @@ $(document).ready(function() {
                                 <tr>
                                     <td><code>${item.protocolId || '-'}</code></td>
                                     <td class="text-truncate" style="max-width: 250px;" title="${item.httpUrl || ''}">${item.httpUrl || '-'}</td>
-                                    <td><span class="badge bg-secondary">${item.httpMethod || '-'}</span></td>
-                                    <td>${item.timeout || '-'} ms</td>
+                                    <td><span class="badge bg-secondary">${displayHttpMethod(item.httpMethod)}</span></td>
+                                    <td>${item.timeout || '-'} 毫秒</td>
                                     <td>
                                         <div class="btn-group btn-group-sm">
                                             <button type="button" class="btn btn-outline-primary btn-edit-protocol" data-item="${itemData}">
@@ -1591,7 +1629,7 @@ $(document).ready(function() {
                     
                     renderPaginationTool(total, protocolCurrentPage, protocolPageSize, 'protocol-pagination-info', 'protocol-pagination-container');
                 } else {
-                    tbody.html(`<tr><td colspan="5" class="text-center text-danger py-4"><i class="bi bi-exclamation-triangle me-2"></i>加载失败: ${response.info || '未知错误'}</td></tr>`);
+                    tbody.html(`<tr><td colspan="5" class="text-center text-danger py-4"><i class="bi bi-exclamation-triangle me-2"></i>加载失败： ${displayServerMessage(response.info)}</td></tr>`);
                 }
             },
             error: function() {
@@ -1672,7 +1710,7 @@ $(document).ready(function() {
     $(document).on('click', '.btn-delete-auth', function() {
         const gatewayId = $(this).data('gateway-id');
         
-        if(confirm(`确定要删除网关 ID: ${gatewayId} 的认证配置吗？`)) {
+        if(confirm(`确定要删除网关编号: ${gatewayId} 的认证配置吗？`)) {
             const $btn = $(this);
             const originalHtml = $btn.html();
             $btn.html('<i class="bi bi-hourglass-split"></i>').prop('disabled', true);
@@ -1685,12 +1723,12 @@ $(document).ready(function() {
                         showToast('删除成功！');
                         loadGatewayAuthList();
                     } else {
-                        showToast('删除失败：' + (response.info || '未知错误'), false);
+                        showToast('删除失败：' + (displayServerMessage(response.info)), false);
                         $btn.html(originalHtml).prop('disabled', false);
                     }
                 },
                 error: function(xhr, status, error) {
-                    showToast('请求失败：' + error, false);
+                    showToast(displayRequestError(xhr), false);
                     $btn.html(originalHtml).prop('disabled', false);
                 }
             });
@@ -1701,7 +1739,7 @@ $(document).ready(function() {
         const apiKey = $(this).data('key');
         if (navigator.clipboard && window.isSecureContext) {
             navigator.clipboard.writeText(apiKey).then(() => {
-                showToast('API Key 已复制到剪贴板！');
+                showToast('接口密钥 已复制到剪贴板！');
             }).catch(err => {
                 console.error('无法复制文本: ', err);
                 showToast('复制失败，请手动复制', false);
@@ -1727,7 +1765,7 @@ $(document).ready(function() {
             try {
                 const successful = document.execCommand('copy');
                 if(successful) {
-                    showToast('API Key 已复制到剪贴板！');
+                    showToast('接口密钥 已复制到剪贴板！');
                 } else {
                     showToast('复制失败，请手动复制', false);
                 }
@@ -1773,7 +1811,7 @@ $(document).ready(function() {
                             let expireTimeStr = '-';
                             if (item.expireTime) {
                                 const d = new Date(item.expireTime);
-                                expireTimeStr = d.toLocaleString();
+                                expireTimeStr = d.toLocaleString('zh-CN');
                             }
                             html += `
                                 <tr>
@@ -1781,7 +1819,7 @@ $(document).ready(function() {
                                     <td>
                                         <div class="d-flex align-items-center gap-2">
                                             <span class="text-truncate d-inline-block" style="max-width: 200px;" title="${item.apiKey || ''}">${item.apiKey || '-'}</span>
-                                            ${item.apiKey ? `<button type="button" class="btn btn-sm btn-outline-secondary btn-copy-key border-0" data-key="${item.apiKey}" title="复制 API Key"><i class="bi bi-clipboard"></i></button>` : ''}
+                                            ${item.apiKey ? `<button type="button" class="btn btn-sm btn-outline-secondary btn-copy-key border-0" data-key="${item.apiKey}" title="复制 接口密钥"><i class="bi bi-clipboard"></i></button>` : ''}
                                         </div>
                                     </td>
                                     <td>${item.rateLimit || '-'} 次/秒</td>
@@ -1804,7 +1842,7 @@ $(document).ready(function() {
                     
                     renderPaginationTool(total, authCurrentPage, authPageSize, 'auth-pagination-info', 'auth-pagination-container');
                 } else {
-                    tbody.html(`<tr><td colspan="5" class="text-center text-danger py-4"><i class="bi bi-exclamation-triangle me-2"></i>加载失败: ${response.info || '未知错误'}</td></tr>`);
+                    tbody.html(`<tr><td colspan="5" class="text-center text-danger py-4"><i class="bi bi-exclamation-triangle me-2"></i>加载失败： ${displayServerMessage(response.info)}</td></tr>`);
                 }
             },
             error: function() {
@@ -1887,18 +1925,18 @@ $(document).ready(function() {
                                     <td>
                                         <div class="d-flex align-items-center gap-2">
                                             <code>${item.apiKey || '-'}</code>
-                                            <button type="button" class="btn btn-sm btn-outline-secondary btn-copy-key border-0" data-key="${item.apiKey}" title="复制 API Key"><i class="bi bi-clipboard"></i></button>
+                                            <button type="button" class="btn btn-sm btn-outline-secondary btn-copy-key border-0" data-key="${item.apiKey}" title="复制 接口密钥"><i class="bi bi-clipboard"></i></button>
                                         </div>
                                     </td>
                                     <td><span class="badge bg-info bg-opacity-10 text-info border border-info">${item.rateLimit || '-'} 次/秒</span></td>
-                                    <td><span class="text-muted small"><i class="bi bi-clock me-1"></i>${item.expireTime ? new Date(item.expireTime).toLocaleString() : '永久'}</span></td>
+                                    <td><span class="text-muted small"><i class="bi bi-clock me-1"></i>${item.expireTime ? new Date(item.expireTime).toLocaleString('zh-CN') : '永久'}</span></td>
                                 </tr>
                             `;
                         });
                         tbody.html(html);
                     }
                 } else {
-                    tbody.html(`<tr><td colspan="3" class="text-center text-danger py-4"><i class="bi bi-exclamation-triangle me-2"></i>加载失败: ${response.info || '未知错误'}</td></tr>`);
+                    tbody.html(`<tr><td colspan="3" class="text-center text-danger py-4"><i class="bi bi-exclamation-triangle me-2"></i>加载失败： ${displayServerMessage(response.info)}</td></tr>`);
                 }
             },
             error: function() {

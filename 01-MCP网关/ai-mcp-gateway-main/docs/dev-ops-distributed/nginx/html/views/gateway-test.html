@@ -63,28 +63,28 @@
                         <div class="d-flex gap-3">
                             <div class="form-check">
                                 <input class="form-check-input" type="radio" name="mcpType" id="mcpType-sse" value="sse" checked>
-                                <label class="form-check-label" for="mcpType-sse">SSE</label>
+                                <label class="form-check-label" for="mcpType-sse">长连接推送（SSE）</label>
                             </div>
                             <div class="form-check">
                                 <input class="form-check-input" type="radio" name="mcpType" id="mcpType-streamable" value="streamable">
-                                <label class="form-check-label" for="mcpType-streamable">Streamable HTTP</label>
+                                <label class="form-check-label" for="mcpType-streamable">流式网页传输（Streamable HTTP）</label>
                             </div>
                         </div>
-                        <div class="form-text text-muted small">选择 MCP 传输协议类型，默认 SSE</div>
+                        <div class="form-text text-muted small">选择 MCP 传输协议类型，默认使用长连接推送</div>
                     </div>
 
                     <!-- Auth Key 选择（根据网关是否开启认证动态显示） -->
                     <div class="mb-3" id="auth-key-container" style="display: none;">
-                        <label class="form-label">Auth 校验 Key</label>
+                        <label class="form-label">认证密钥</label>
                         <select class="form-select" id="test-apiKey">
-                            <option value="">请选择认证 Key...</option>
+                            <option value="">请选择认证密钥...</option>
                         </select>
-                        <div class="form-text text-muted small">如网关开启认证，请选择对应的认证 Key 进行测试</div>
+                        <div class="form-text text-muted small">如网关开启认证，请选择对应的密钥进行测试</div>
                     </div>
 
                     <!-- 超时时间 -->
                     <div class="mb-3">
-                        <label class="form-label">超时时间 (ms)</label>
+                        <label class="form-label">超时时间（毫秒）</label>
                         <div class="input-group">
                             <span class="input-group-text bg-light"><i class="bi bi-clock"></i></span>
                             <input type="number" class="form-control" id="test-timeout" value="3000" min="1000" max="60000" step="500">
@@ -92,19 +92,19 @@
                                 <i class="bi bi-arrow-counterclockwise"></i>
                             </button>
                         </div>
-                        <div class="form-text text-muted small">范围: 1000-60000 ms，默认 3000 ms</div>
+                        <div class="form-text text-muted small">范围：1000～60000 毫秒，默认 3000 毫秒</div>
                     </div>
 
                     <!-- Reload 选择 -->
                     <div class="mb-3 form-check form-switch">
                         <input class="form-check-input" type="checkbox" checked id="test-reload">
-                        <label class="form-check-label" for="test-reload">协议变更后重新加载 LLM</label>
+                        <label class="form-check-label" for="test-reload">协议变更后重新加载大模型</label>
                         <div class="form-text text-muted small">勾选后，本次调用会重新加载最新协议配置。</div>
                     </div>
 
                     <!-- 请求消息 -->
                     <div class="mb-3">
-                        <label class="form-label">请求消息 (Message) <span class="text-danger">*</span></label>
+                        <label class="form-label">请求消息 <span class="text-danger">*</span></label>
                         <textarea class="form-control" id="test-message" rows="6" required placeholder="请输入要发送的对话内容，例如：\n帮我总结一下今天的待办事项"></textarea>
                     </div>
 
@@ -134,7 +134,7 @@
             <div class="card-header bg-light d-flex justify-content-between align-items-center">
                 <h5 class="mb-0"><i class="bi bi-chat-dots me-2"></i>对话结果</h5>
                 <div class="d-flex align-items-center gap-2">
-                    <span class="text-muted small">响应耗时: <span id="response-time">-</span> ms</span>
+                    <span class="text-muted small">响应耗时： <span id="response-time">-</span> 毫秒</span>
                     <button type="button" class="btn btn-sm btn-outline-secondary" id="btn-clear-result" title="清空结果">
                         <i class="bi bi-trash"></i>
                     </button>
@@ -158,7 +158,7 @@
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title" id="historyModalLabel"><i class="bi bi-clock-history me-2"></i>测试历史记录</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭弹窗"></button>
             </div>
             <div class="modal-body">
                 <div class="table-responsive">
@@ -166,7 +166,7 @@
                         <thead class="table-light">
                             <tr>
                                 <th style="width: 170px;">时间</th>
-                                <th style="width: 130px;">网关ID</th>
+                                <th style="width: 130px;">网关编号</th>
                                 <th>请求消息</th>
                                 <th style="width: 90px;">状态</th>
                             </tr>

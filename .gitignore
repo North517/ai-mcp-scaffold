@@ -45,3 +45,9 @@ Thumbs.db
 **/agent/*.yml
 # docker 部署配置（含 MySQL/Redis 密码）
 **/docker-compose-*.yml
+
+# ============ 个人学习笔记（不上传，未来新增笔记在此追加）============
+/学习记录.md
+/学习计划.md
+/MCP网关项目优化方向.md
+/MCP网关项目文档.md
